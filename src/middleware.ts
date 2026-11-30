@@ -54,8 +54,25 @@ function applySecurityHeaders(headers: Headers, csp: string) {
     headers.set('Permissions-Policy', 'camera=(self), microphone=(), geolocation=(self), payment=()');
 }
 
+// Linki śledzące TikTok → App Store. `public/_redirects` nie działa z _worker.js (next-on-pages),
+// dlatego tutaj. Statystyki: App Store Connect → Analytics → Campaigns (ct), pt = token dostawcy.
+const APP_STORE_BASE = 'https://apps.apple.com/pl/app/mylokalni/id6788702057?l=pl&mt=8&pt=129137868';
+const TIKTOK_LINKS: Record<string, string> = {
+    '/tt1': 'tiktok1',
+    '/tt2': 'tiktok2',
+    '/tt3': 'tiktok3',
+    '/tt4': 'tiktok4',
+};
+
 export function middleware(request: NextRequest) {
     const { pathname } = request.nextUrl;
+
+    const tiktokCampaign = TIKTOK_LINKS[pathname];
+    if (tiktokCampaign) {
+        const res = NextResponse.redirect(`${APP_STORE_BASE}&ct=${tiktokCampaign}`, 302);
+        res.headers.set('Cache-Control', 'public, max-age=0, s-maxage=3600');
+        return res;
+    }
 
     // _next/data is the legacy Pages Router data-fetching format.
     // App Router doesn't generate these — stale Googlebot/browser cache hits
