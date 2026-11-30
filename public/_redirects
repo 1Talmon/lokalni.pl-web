@@ -1,0 +1,5 @@
+# Linki śledzące do App Store (TikTok). Statyczne redirecty CF Pages – bez Workera, bez limitu CPU.
+# Statystyki: App Store Connect → Analytics → Sources → Campaigns (ct = nazwa kampanii, pt = token dostawcy).
+/tt1  https://apps.apple.com/pl/app/mylokalni/id6788702057?l=pl&mt=8&pt=129137868&ct=tiktok1  302
+/tt2  https://apps.apple.com/pl/app/mylokalni/id6788702057?l=pl&mt=8&pt=129137868&ct=tiktok2  302
+/tt3  https://apps.apple.com/pl/app/mylokalni/id6788702057?l=pl&mt=8&pt=129137868&ct=tiktok3  302
