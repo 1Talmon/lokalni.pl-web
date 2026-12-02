@@ -16,7 +16,7 @@ import { chatService, type ApiChatSession } from '../services/chatService';
 import { apiClient, refreshSession } from '../services/apiClient';
 import { unregisterPushToken, takePendingNavigation, setActiveChatId } from '../services/pushNotificationService';
 import { createServiceUrl } from '../utils/helpers';
-import { isRemoteService, serviceMatchesLocation } from '../utils/serviceUtils';
+import { isRemoteService } from '../utils/serviceUtils';
 import { CITY_COORDS } from '../data/constants';
 import { Service, UserProfile } from '../types';
 import { tokenUtils } from '../utils/tokenUtils';
@@ -373,10 +373,11 @@ export const useAppLogic = () => {
     const filteredServices = useMemo(() => {
         return allServices.filter(service => {
             if (showOnlineOnly) return isRemoteService(service);
-            if (!userCoords && !serviceMatchesLocation(service, location, true)) return false;
+            // lokalizację filtruje API (także wpisane ręcznie miasto → współrzędne, Regulamin §11 ust. 2): w wynikach są też
+            // usługodawcy z okolicznych miejscowości, którzy dojeżdżają – filtr po nazwie miasta tutaj by ich wyciął
             return true;
         });
-    }, [allServices, location, showOnlineOnly, userCoords]);
+    }, [allServices, showOnlineOnly]);
 
     usePushNotifications(authReady, addToast);
 

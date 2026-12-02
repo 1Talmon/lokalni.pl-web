@@ -34,7 +34,9 @@ const SORT_OPTS: { value: SortBy; label: string }[] = [
     { value: 'price-low', label: 'Cena'       },
     { value: 'verified',  label: 'Plus najpierw' },
 ];
-const SortDropdown = ({ value, onChange }: { value: SortBy; onChange: (v: SortBy) => void }) => {
+const SortDropdown = ({ value, onChange, hasLocation }: { value: SortBy; onChange: (v: SortBy) => void; hasLocation: boolean }) => {
+    // „Odległość” tylko z wybraną lokalizacją – bez niej nie ma od czego liczyć
+    const opts = hasLocation ? SORT_OPTS : SORT_OPTS.filter(o => o.value !== 'distance');
     const [open, setOpen] = useState(false);
     const ref = useRef<HTMLDivElement>(null);
     useEffect(() => {
@@ -63,7 +65,7 @@ const SortDropdown = ({ value, onChange }: { value: SortBy; onChange: (v: SortBy
                         transition={{ duration: 0.14, ease: 'easeOut' }}
                         className="absolute right-0 top-[calc(100%+6px)] bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden z-50 min-w-[150px] py-1"
                     >
-                        {SORT_OPTS.map(opt => (
+                        {opts.map(opt => (
                             <li key={opt.value}>
                                 <button
                                     onClick={() => {
@@ -414,8 +416,8 @@ const HomeView = ({
                         <div className="relative flex items-center">
                             <CityAutocomplete
                                 value={location}
-                                onChange={setLocation}
-                                onSelect={setLocation}
+                                onChange={v => { setLocation(v); setLocationCoords(null); }}
+                                onSelect={v => { setLocation(v); setLocationCoords(null); }}
                                 onSelectWithCoords={(name, lat, lng) => {
                                     setLocation(name);
                                     setLocationCoords({ lat, lng });
@@ -559,7 +561,7 @@ const HomeView = ({
                               </div>
                           )}
                       </div>
-                      <SortDropdown value={sortBy} onChange={handleSortChange} />
+                      <SortDropdown value={sortBy} onChange={handleSortChange} hasLocation={!!location && !showOnlineOnly} />
                   </div>
               </div>
 
