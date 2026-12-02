@@ -154,6 +154,8 @@ export interface Service {
 
   image: string
   images?: string[]
+  /** Okładka karty: pierwsze zdjęcie, a gdy ich brak – miniatura pierwszego filmu. NIE używać w galerii (tam `images` + `videos`). */
+  cover?: string
   videos?: Array<{ url: string; thumbnailUrl?: string | null }>
 
   /**

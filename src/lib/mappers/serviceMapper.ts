@@ -28,6 +28,7 @@ export function mapServiceRaw(s: Record<string, unknown>): Service {
         address: (s.address as string) ?? undefined,
         image: normalizeMediaUrl(s.image as string | null) ?? '',
         images: ((s.images as string[]) ?? []).map(u => normalizeMediaUrl(u) ?? u),
+        cover: normalizeMediaUrl(s.cover as string | null) ?? undefined,
         isOnline: Boolean(p.online),
         deliveryTime: (s.deliveryTime as string) ?? '',
         durationMinutes: (s.durationMinutes as number) ?? 60,

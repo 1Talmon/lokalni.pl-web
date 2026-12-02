@@ -13,7 +13,7 @@ export function ServiceCardSSR({ service, priority = false }: ServiceCardSSRProp
     const href = `/service/${createServiceUrl(service.title, service.publicId ?? '')}`;
     const isRemote = !!service.isRemote;
     const isOffer = (service.type || 'offer') === 'offer';
-    const image = service.image || service.images?.[0] || service.provider?.avatar || '';
+    const image = service.cover || service.image || service.images?.[0] || service.provider?.avatar || '';
     const rating = Number(service.rating) || 0;
 
     return (

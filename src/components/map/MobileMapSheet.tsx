@@ -55,7 +55,7 @@ const ServiceCard = ({ svc, onServiceClick, onClose, onHandleDown }: {
         <BottomSheetHandle onPointerDown={onHandleDown} />
 
         <div style={{ position: 'relative', margin: '0 14px 0', borderRadius: 18, overflow: 'hidden', height: 190 }}>
-            <Image src={svc.image} alt="" fill style={{ objectFit: 'cover' }} sizes="(max-width: 768px) 100vw, 400px" />
+            <Image src={(svc.cover || svc.image)} alt="" fill style={{ objectFit: 'cover' }} sizes="(max-width: 768px) 100vw, 400px" />
             <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(0,0,0,.65) 0%, transparent 55%)' }} />
             <button
                 onClick={onClose}
@@ -145,7 +145,7 @@ const ClusterCard = ({ item, onServiceClick, onClose, onHandleDown }: {
                         onTouchEnd={e => { (e.currentTarget as HTMLElement).style.background = ''; }}
                     >
                         {/* Size in style too: the global img { height: auto } beats the height attribute, so portrait photos came out taller */}
-                        <Image src={s.image} alt="" width={64} height={64} style={{ width: 64, height: 64, borderRadius: 14, objectFit: 'cover', flexShrink: 0, background: '#f3f4f6' }} />
+                        <Image src={(s.cover || s.image)} alt="" width={64} height={64} style={{ width: 64, height: 64, borderRadius: 14, objectFit: 'cover', flexShrink: 0, background: '#f3f4f6' }} />
                         <div style={{ flex: 1, minWidth: 0 }}>
                             <p style={{ margin: '0 0 3px', fontSize: 14, fontWeight: 700, color: '#111827', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.title}</p>
                             <p style={{ margin: '0 0 5px', fontSize: 11, color: '#9ca3af' }}>{s.provider.name}</p>
@@ -195,7 +195,7 @@ const MobileListSheet = ({ services, onServiceClick, onHandleDown }: {
                             onTouchStart={e => { (e.currentTarget as HTMLElement).style.background = '#f9fafb'; }}
                             onTouchEnd={e => { (e.currentTarget as HTMLElement).style.background = ''; }}
                         >
-                            <Image src={s.image} alt="" width={54} height={54} style={{ width: 54, height: 54, borderRadius: 12, objectFit: 'cover', flexShrink: 0, background: '#f3f4f6' }} />
+                            <Image src={(s.cover || s.image)} alt="" width={54} height={54} style={{ width: 54, height: 54, borderRadius: 12, objectFit: 'cover', flexShrink: 0, background: '#f3f4f6' }} />
                             <div style={{ flex: 1, minWidth: 0 }}>
                                 <p style={{ margin: '0 0 2px', fontSize: 13, fontWeight: 700, color: '#111827', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.title}</p>
                                 <p style={{ margin: '0 0 4px', fontSize: 11, color: '#9ca3af' }}>{s.provider.name}</p>
@@ -262,7 +262,7 @@ const DesktopServiceCard = ({ service, onServiceClick, onBack }: {
         </div>
         <div style={{ flex: 1, overflowY: 'auto' }}>
             <div style={{ position: 'relative', height: 170, overflow: 'hidden' }}>
-                <Image src={service.image} alt="" fill style={{ objectFit: 'cover' }} sizes="300px" />
+                <Image src={(service.cover || service.image)} alt="" fill style={{ objectFit: 'cover' }} sizes="300px" />
                 <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(0,0,0,.6) 0%, transparent 55%)' }} />
                 <div style={{ position: 'absolute', bottom: 12, left: 14, right: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
                     <div>
@@ -327,7 +327,7 @@ const DesktopCityList = ({ city, services, onServiceClick, onBack }: {
                     onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = '#f9fafb'; }}
                     onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = ''; }}
                 >
-                    <Image src={s.image} alt="" width={80} height={80} style={{ width: 80, height: 80, borderRadius: 14, objectFit: 'cover', flexShrink: 0, background: '#f3f4f6' }} />
+                    <Image src={(s.cover || s.image)} alt="" width={80} height={80} style={{ width: 80, height: 80, borderRadius: 14, objectFit: 'cover', flexShrink: 0, background: '#f3f4f6' }} />
                     <div style={{ flex: 1, minWidth: 0 }}>
                         <p style={{ margin: '0 0 3px', fontSize: 13, fontWeight: 700, color: '#111827', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.title}</p>
                         <p style={{ margin: '0 0 5px', fontSize: 11, color: '#9ca3af' }}>{s.provider.name}</p>
@@ -367,7 +367,7 @@ const DesktopList = ({ services, onServiceClick }: { services: Service[]; onServ
                         onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = '#fafbff'; }}
                         onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = ''; }}
                     >
-                        <Image src={s.image} alt="" width={80} height={80} style={{ width: 80, height: 80, borderRadius: 14, objectFit: 'cover', flexShrink: 0, background: '#f3f4f6' }} />
+                        <Image src={(s.cover || s.image)} alt="" width={80} height={80} style={{ width: 80, height: 80, borderRadius: 14, objectFit: 'cover', flexShrink: 0, background: '#f3f4f6' }} />
                         <div style={{ flex: 1, minWidth: 0 }}>
                             <p style={{ margin: '0 0 3px', fontSize: 13, fontWeight: 700, color: '#0f172a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.title}</p>
                             <p style={{ margin: '0 0 5px', fontSize: 11, color: '#94a3b8' }}>{s.provider.name}{s.city ? ` · ${s.city}` : ''}</p>

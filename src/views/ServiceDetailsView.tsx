@@ -826,14 +826,14 @@ const ServiceDetailsView = ({
                                             <div className="relative h-40 md:h-44 rounded-2xl overflow-hidden bg-slate-100 mb-3 shadow-sm shrink-0">
                                                 {/* 200px card: the 400px _thumb variant, lazy — full photo only if the thumb is missing */}
                                                 <img
-                                                    src={cardImageUrl(svc.image) || '/placeholder.svg'}
+                                                    src={cardImageUrl(svc.cover || svc.image) || '/placeholder.svg'}
                                                     alt={svc.title}
                                                     loading="lazy"
                                                     decoding="async"
                                                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                                                     onError={e => {
                                                         const img = e.target as HTMLImageElement;
-                                                        const full = normalizeMediaUrl(svc.image);
+                                                        const full = normalizeMediaUrl(svc.cover || svc.image);
                                                         if (full && !img.dataset.fullTried) { img.dataset.fullTried = '1'; img.src = full; }
                                                         else img.src = '/placeholder.svg';
                                                     }}
