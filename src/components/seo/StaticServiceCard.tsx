@@ -63,6 +63,11 @@ export function StaticServiceCard({ s, priority }: { s: Service; priority: boole
                             <span className="font-bold text-xs">{s.rating.toFixed(1)}</span>
                         </div>
                     )}
+                    {!(s.rating > 0) && s.isNew && (
+                        <div className="bg-indigo-50 text-indigo-600 px-2 py-1 rounded-lg shrink-0" aria-label="Nowe ogłoszenie, brak ocen">
+                            <span className="font-bold text-[11px]">Nowe</span>
+                        </div>
+                    )}
                 </div>
                 <h3 className="font-bold text-base text-gray-900 mb-1 line-clamp-1">{s.title}</h3>
                 <p className="text-gray-600 text-xs mb-3 line-clamp-2 min-h-[32px]">{postExcerpt(s.description ?? '', 140)}</p>

@@ -49,6 +49,8 @@ export interface ApiService {
   isMine: boolean;
   isFavorite: boolean;
   createdAt: string;
+  /** Dodane niedawno i bez opinii – liczy API (jedno źródło prawdy dla apki i strony). */
+  isNew?: boolean;
   distanceKm: number | null;
   views?: number;
   durationMinutes?: number;

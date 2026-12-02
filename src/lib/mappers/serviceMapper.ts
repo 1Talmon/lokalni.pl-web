@@ -39,6 +39,7 @@ export function mapServiceRaw(s: Record<string, unknown>): Service {
         distanceKm: (s.distanceKm as number | null) ?? null,
         views: (s.views as number) ?? 0,
         createdAt: (s.createdAt as string) ?? '',
+        isNew: s.isNew === true,
         videos: (s.videos as Service['videos']) ?? [],
     };
 }

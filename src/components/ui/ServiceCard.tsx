@@ -72,9 +72,15 @@ export function ServiceCard({ service, onServiceClick, onStartChat, onMouseEnter
                         </div>
                         <div><div className="font-bold text-sm md:text-base text-gray-900">{service.provider.name}</div></div>
                     </div>
-                    <div className="flex items-center gap-1 bg-amber-50 text-amber-900 px-2 py-1 md:px-3 md:py-1.5 rounded-lg">
-                        <Star size={12} fill="currentColor" /><span className="font-bold text-xs md:text-sm">{service.rating}</span>
-                    </div>
+                    {service.rating > 0 ? (
+                        <div className="flex items-center gap-1 bg-amber-50 text-amber-900 px-2 py-1 md:px-3 md:py-1.5 rounded-lg">
+                            <Star size={12} fill="currentColor" /><span className="font-bold text-xs md:text-sm">{Number(service.rating).toFixed(1)}</span>
+                        </div>
+                    ) : service.isNew ? (
+                        <div className="bg-indigo-50 text-indigo-600 px-2 py-1 md:px-3 md:py-1.5 rounded-lg" aria-label="Nowe ogłoszenie, brak ocen">
+                            <span className="font-bold text-[11px] md:text-xs">Nowe</span>
+                        </div>
+                    ) : null}
                 </div>
                 <h3 className="font-bold text-base md:text-lg text-gray-900 mb-1 md:mb-2 line-clamp-1">
                     {/* Real link so crawlers see the offer page; a plain click still goes through the card's

@@ -172,6 +172,7 @@ export interface Service {
   isFavorite?: boolean
   views?: number
   createdAt?: string
+  isNew?: boolean       // „Nowe”: liczy API (świeże ogłoszenie bez opinii)
   distanceKm?: number | null
   phoneNumber: string
   address?: string
