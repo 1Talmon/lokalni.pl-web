@@ -11,6 +11,23 @@ import { ServiceBottomSheet, ClusterBottomSheet } from './MapBottomSheets';
 import { POLAND, POLAND_ZOOM, MAP_STYLES } from './constants';
 import type { MapViewProps, MarkerSpec } from './types';
 
+// ─── Wachlarz (spiderfy) ─────────────────────────────────────────────────────
+// Oferty w tym samym punkcie (ten sam adres albo samo miasto → środek miasta) nigdy się nie rozdzielą przybliżaniem.
+// Taki klaster (do SPIDER_MAX ofert) rozkłada się w koło wokół prawdziwego punktu: sam od poziomu ulic (AUTO_FAN_ZOOM),
+// wcześniej po kliknięciu. Większe grupy otwierają listę. Tak samo w apce.
+const SC_MAX_ZOOM = 20;   // supercluster grupuje do tego przybliżenia – oferty w tym samym punkcie zostają jednym klastrem przy każdym
+const AUTO_FAN_ZOOM = 15;
+const SPIDER_MAX = 8;
+/** offsets in screen px (x → right, y → down) of n pins on a circle around the point; wide enough that price pills do not overlap */
+const spiderOffsets = (n: number): { x: number; y: number }[] => {
+    const r = Math.max(56, (76 * n) / (2 * Math.PI));
+    const start = n === 2 ? Math.PI : -Math.PI / 2; // two pins side by side, more starting from the top
+    return Array.from({ length: n }, (_, i) => {
+        const a = start + (2 * Math.PI * i) / n;
+        return { x: r * Math.cos(a), y: r * Math.sin(a) };
+    });
+};
+
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 const getCoords = (city: string, location?: { lat: number; lng: number } | null) => {
@@ -76,6 +93,13 @@ export const MapView = ({
     const pendingIdleListenerRef = useRef<google.maps.MapsEventListener | null>(null);
     const [mapLoaded, setMapLoaded] = useState(false);
     const [selected, setSelected] = useState<Selected>(null);
+    // wachlarz otwarty kliknięciem poniżej AUTO_FAN_ZOOM – ważny przy tym przybliżeniu i tej liście ofert (id klastra zależy od obu)
+    const manualFanRef = useRef<{ cid: number; zoom: number; src: Service[] } | null>(null);
+    const fanLinesRef = useRef<google.maps.Polyline[]>([]);
+    const clearFanLines = useCallback(() => {
+        fanLinesRef.current.forEach(l => l.setMap(null));
+        fanLinesRef.current = [];
+    }, []);
 
     // ── Supercluster index — rebuilt when service list changes ──────────────
     useEffect(() => {
@@ -83,7 +107,7 @@ export const MapView = ({
             scRef.current = null;
             return;
         }
-        const index = new Supercluster<SCProps>({ radius: 60, maxZoom: 17, minPoints: 2 });
+        const index = new Supercluster<SCProps>({ radius: 60, maxZoom: SC_MAX_ZOOM, minPoints: 2 });
         index.load(
             localServices.map((s, i) => {
                 const { lat, lng } = getCoords(s.city, s.location);
@@ -96,6 +120,7 @@ export const MapView = ({
         );
         scRef.current = index;
         clusterPosRef.current.clear();
+        manualFanRef.current = null;
         if (mapLoaded) updateMarkers();
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [localServices]);
@@ -111,6 +136,7 @@ export const MapView = ({
         const zoom = map.getZoom();
         if (!bounds || zoom === undefined || zoom === null) return;
 
+        clearFanLines();
         if (!sc || localServices.length === 0) {
             overlay.update([]);
             return;
@@ -123,7 +149,14 @@ export const MapView = ({
             bounds.getNorthEast().lat(),
         ];
 
-        const rawClusters = sc.getClusters(bbox, Math.floor(zoom));
+        // nie powyżej SC_MAX_ZOOM: tam supercluster przestaje grupować i oferty w jednym punkcie znów leżałyby jedna na drugiej
+        const z = Math.min(Math.floor(zoom), SC_MAX_ZOOM);
+        const rawClusters = sc.getClusters(bbox, z);
+        const mf = manualFanRef.current;
+        if (mf && (mf.src !== localServices || mf.zoom !== zoom)) manualFanRef.current = null;
+        const manual = manualFanRef.current;
+        const proj = map.getProjection();
+        const scale = Math.pow(2, zoom);
 
         const specs: MarkerSpec[] = (rawClusters as Array<typeof rawClusters[number]>).flatMap((cluster): MarkerSpec[] => {
             const [lng, lat] = cluster.geometry.coordinates;
@@ -133,6 +166,29 @@ export const MapView = ({
                 const cid = props.cluster_id!;
                 const count = props.point_count;
                 clusterPosRef.current.set(cid, { lat, lng });
+                if (proj && count !== undefined && count <= SPIDER_MAX && (z >= AUTO_FAN_ZOOM || manual?.cid === cid)) {
+                    try {
+                        if (sc.getClusterExpansionZoom(cid) > SC_MAX_ZOOM) {
+                            const svcs = sc.getLeaves(cid, Infinity).map((l) => localServices[l.properties.idx]).filter(Boolean) as Service[];
+                            const c = proj.fromLatLngToPoint(new google.maps.LatLng(lat, lng));
+                            if (c) {
+                                const pins = spiderOffsets(svcs.length).map((o, i) => {
+                                    const ll = proj.fromPointToLatLng(new google.maps.Point(c.x + o.x / scale, c.y + o.y / scale));
+                                    return { svc: svcs[i]!, lat: ll?.lat() ?? lat, lng: ll?.lng() ?? lng };
+                                });
+                                for (const pn of pins) {
+                                    fanLinesRef.current.push(new google.maps.Polyline({
+                                        map,
+                                        path: [{ lat, lng }, { lat: pn.lat, lng: pn.lng }],
+                                        strokeColor: '#6366F1', strokeOpacity: 0.55, strokeWeight: 1.5, clickable: false, zIndex: 5,
+                                        icons: [{ icon: { path: google.maps.SymbolPath.CIRCLE, scale: 4, fillColor: '#6366F1', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2 }, offset: '0%' }],
+                                    }));
+                                }
+                                return pins.map((pn) => ({ id: `s-${pn.svc.publicId}`, lat: pn.lat, lng: pn.lng, type: 'price' as const, service: pn.svc }));
+                            }
+                        }
+                    } catch { /* ignore */ }
+                }
                 let city: string | undefined;
                 try {
                     const leaves = sc.getLeaves(cid, 5);
@@ -156,7 +212,7 @@ export const MapView = ({
             });
             onBoundsChange(visible);
         }
-    }, [localServices, onBoundsChange]);
+    }, [localServices, onBoundsChange, clearFanLines]);
 
     // ── Marker click handler — stable ref avoids stale closures in overlay ──
     const onClickRef = useRef<(id: string) => void>();
@@ -173,7 +229,15 @@ export const MapView = ({
             if (!pos) return;
             try {
                 const expansionZoom = sc.getClusterExpansionZoom(cid);
-                if (expansionZoom > 17) {
+                const zoomNow = map.getZoom();
+                if (expansionZoom > SC_MAX_ZOOM && zoomNow !== undefined && zoomNow !== null && (clusterPosRef.current.has(cid))
+                    && sc.getLeaves(cid, Infinity).length <= SPIDER_MAX) {
+                    // nie da się rozdzielić przybliżaniem → wachlarz w miejscu klastra
+                    manualFanRef.current = { cid, zoom: zoomNow, src: localServices };
+                    updateMarkers();
+                    return;
+                }
+                if (expansionZoom > SC_MAX_ZOOM) {
                     const leaves = sc.getLeaves(cid, Infinity);
                     const clusterServices = leaves
                         .map((l) => localServices[l.properties.idx])
@@ -242,13 +306,14 @@ export const MapView = ({
     }, [onMapReady]);
 
     const onUnmount = useCallback(() => {
+        clearFanLines();
         pendingIdleListenerRef.current?.remove();
         pendingIdleListenerRef.current = null;
         overlayRef.current?.setMap(null);
         overlayRef.current = null;
         mapRef.current = null;
         setMapLoaded(false);
-    }, []);
+    }, [clearFanLines]);
 
     const onIdle = useCallback(() => {
         if (isProgrammaticRef.current) return;
@@ -442,6 +507,7 @@ export const MapView = ({
                 onUnmount={onUnmount}
                 onIdle={onIdle}
                 onClick={() => {
+                    if (manualFanRef.current) { manualFanRef.current = null; updateMarkers(); }
                     setSelected(null);
                     overlayRef.current?.setSelected(null);
                     onMarkerSelect?.(null);
