@@ -5,7 +5,7 @@ import { Search, Filter, ArrowUpDown, Info, MapPin, X, ChevronDown, Check, Locat
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 import { useQuery, keepPreviousData, useQueryClient } from '@tanstack/react-query';
-import { useRecentlyViewed } from '../utils/recentlyViewed';
+import { useAppliedViewed, applyViewed, onAppHidden, onAppVisible } from '../utils/recentlyViewed';
 import { ClientPortal } from '../components/ui/ClientPortal';
 import { CityAutocomplete } from '../components/ui/CityAutocomplete';
 import { cityService } from '../services/cityService';
@@ -144,16 +144,32 @@ const HomeView = ({
     setShowOnlineOnly,
     skipInitialAnimation,
 }: HomeViewProps) => {
-    // Offers opened in this visit (memory only) — "Polecane" reacts immediately, also without an account
-    const recentlyViewed = useRecentlyViewed();
+    // Oferty obejrzane w tej wizycie (tylko pamięć). Lista używa zamrożonej kopii (useAppliedViewed): „Polecane” zmieniają się
+    // przy zmianie filtrów/wyszukiwania/sortowania albo po powrocie do karty po przerwie – nie po powrocie z oferty
+    // (ta strona montuje listę od nowa, dlatego kopia żyje w module, nie w komponencie).
+    const appliedViewed = useAppliedViewed();
     const { data: recommendedData } = useQuery({
-        queryKey: ['recommended', isLoggedIn, recentlyViewed.join(',')],
-        queryFn:  () => serviceService.getRecommendedServices(recentlyViewed),
+        queryKey: ['recommended', isLoggedIn, appliedViewed.join(',')],
+        queryFn:  () => serviceService.getRecommendedServices(appliedViewed),
         staleTime: 5 * 60 * 1000,
         placeholderData: keepPreviousData,
     });
     const recommendedServices = useMemo(() => (recommendedData?.data ?? []) as unknown as Service[], [recommendedData?.data]);
     const personalized = recommendedData?.source === 'personalized';
+
+    // zmiana filtrów / wyszukiwania / sortowania = nowy układ (pierwszy przebieg, w tym ponowny montaż po powrocie z oferty, pomijamy)
+    const filtersMounted = useRef(false);
+    useEffect(() => {
+        if (!filtersMounted.current) { filtersMounted.current = true; return; }
+        applyViewed();
+    }, [searchQuery, activeCategory, filterType, showOnlineOnly, location, sortBy]);
+
+    // powrót do karty po dłuższej przerwie (VIEWED_BREAK_MS) = świeży układ
+    useEffect(() => {
+        const onVis = () => { if (document.visibilityState === 'visible') onAppVisible(); else onAppHidden(); };
+        document.addEventListener('visibilitychange', onVis);
+        return () => document.removeEventListener('visibilitychange', onVis);
+    }, []);
 
     // Category landings that exist (≥1 public offer): their chips render as real links so crawlers see the
     // site structure (/motoryzacja…). Chips without a landing stay buttons — no links to 404 pages.
