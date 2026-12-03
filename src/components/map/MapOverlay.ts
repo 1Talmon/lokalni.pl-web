@@ -138,7 +138,8 @@ export function makeLKOverlay(onClickMarker: (id: string) => void): ILKOverlay {
                 g.style.opacity = '0';
                 entry.outer.style.opacity = '1';
                 requestAnimationFrame(() => requestAnimationFrame(() => {
-                    g.style.transition = `transform ${BLOOM_IN_MS}ms cubic-bezier(.22,1,.36,1), opacity 160ms ease`;
+                    // ta sama krzywa i czas co ceny – kreski rosną razem z nimi, nie przed nimi
+                    g.style.transition = `transform ${BLOOM_IN_MS}ms cubic-bezier(.34,1.45,.64,1), opacity 160ms ease`;
                     g.style.transform = 'scale(1)';
                     g.style.opacity = '1';
                 }));
