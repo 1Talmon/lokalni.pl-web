@@ -247,7 +247,7 @@ export function makeLKOverlay(onClickMarker: (id: string) => void): ILKOverlay {
                     const offsetEl = document.createElement('div');
                     offsetEl.style.cssText = 'position:absolute;left:0;top:0;will-change:transform,opacity;';
                     outer.appendChild(offsetEl);
-                    ({ pillEl, arrowEl } = this.buildPriceBubble(offsetEl, spec.service, spec.id));
+                    ({ pillEl, arrowEl } = this.buildPriceBubble(offsetEl, spec.service, spec.id, true));
                     return { outer, pillEl, arrowEl, lat: spec.lat, lng: spec.lng, offsetEl, offset: spec.offset };
                 }
                 outer.style.zIndex = '3';
@@ -289,10 +289,12 @@ export function makeLKOverlay(onClickMarker: (id: string) => void): ILKOverlay {
             return g;
         }
 
+        /** `fan` = cena w wachlarzu: bez szpilki, wyśrodkowana na końcu kreski (równy „kwiatek”, kreska chowa się pod nią). */
         private buildPriceBubble(
             outer: HTMLDivElement,
             svc: Service,
             id: string,
+            fan = false,
         ): { pillEl: HTMLElement; arrowEl: HTMLElement } {
             const sel = this.selectedId === id;
             const bg  = sel ? '#6366F1' : '#ffffff';
@@ -300,7 +302,7 @@ export function makeLKOverlay(onClickMarker: (id: string) => void): ILKOverlay {
             const wrap = document.createElement('div');
             wrap.style.cssText =
                 'position:absolute;left:0;top:0;' +
-                'transform:translate(-50%,-100%);' +
+                (fan ? 'transform:translate(-50%,-50%);' : 'transform:translate(-50%,-100%);') +
                 'display:flex;flex-direction:column;align-items:center;' +
                 'user-select:none;touch-action:none;';
 
@@ -326,6 +328,7 @@ export function makeLKOverlay(onClickMarker: (id: string) => void): ILKOverlay {
             const arrow = document.createElement('div');
             arrow.style.cssText = `width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:6px solid ${bg};margin-top:-1px;filter:drop-shadow(0 2px 2px rgba(0,0,0,.08));`;
 
+            if (fan) arrow.style.display = 'none';
             wrap.append(pill, arrow);
             outer.appendChild(wrap);
 
