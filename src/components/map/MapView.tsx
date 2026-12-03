@@ -97,7 +97,7 @@ export const MapView = ({
     const [selected, setSelected] = useState<Selected>(null);
     // wachlarz otwarty kliknięciem poniżej AUTO_FAN_ZOOM – po punkcie (nie po id klastra, które zależy od przybliżenia);
     // zostaje przy zmianie przybliżenia, dopóki ten punkt jest osobnym klastrem i lista ofert się nie zmieniła
-    const manualFanRef = useRef<{ key: string; src: Service[] } | null>(null);
+    const manualFanRef = useRef<{ key: string; src: Service[]; zoom: number } | null>(null);
 
     // ── Supercluster index — rebuilt when service list changes ──────────────
     useEffect(() => {
@@ -150,6 +150,12 @@ export const MapView = ({
         const z = Math.min(Math.floor(zoom), SC_MAX_ZOOM);
         const rawClusters = sc.getClusters(bbox, z);
         if (manualFanRef.current && manualFanRef.current.src !== localServices) manualFanRef.current = null;
+        // wachlarz z kliknięcia przeżywa przybliżanie, ale zwija się już przy oddaleniu o pół poziomu względem najbliższego
+        // przybliżenia, przy którym był otwarty – nie dopiero, gdy punkt połączy się z innymi w większy klaster
+        if (manualFanRef.current) {
+            if (zoom < manualFanRef.current.zoom - 0.5) manualFanRef.current = null;
+            else if (zoom > manualFanRef.current.zoom) manualFanRef.current = { ...manualFanRef.current, zoom };
+        }
         const manual = manualFanRef.current;
         let manualSeen = false;
 
@@ -221,7 +227,7 @@ export const MapView = ({
                 const expansionZoom = sc.getClusterExpansionZoom(cid);
                 if (expansionZoom > SC_MAX_ZOOM && sc.getLeaves(cid, Infinity).length <= SPIDER_MAX) {
                     // nie da się rozdzielić przybliżaniem → wachlarz w miejscu klastra
-                    manualFanRef.current = { key: pointKey(pos.lat, pos.lng), src: localServices };
+                    manualFanRef.current = { key: pointKey(pos.lat, pos.lng), src: localServices, zoom: map.getZoom() ?? 0 };
                     updateMarkers();
                     return;
                 }
