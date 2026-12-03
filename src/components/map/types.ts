@@ -19,10 +19,17 @@ export interface MarkerSpec {
     id: string;
     lat: number;
     lng: number;
-    type: 'price' | 'cluster';
+    /** 'fan' = kreski i kropka wachlarza (oferty w jednym punkcie), rysowane pod jego cenami */
+    type: 'price' | 'cluster' | 'fan';
     service?: Service;
     count?: number;
     city?: string;
+    /** cena w wachlarzu: przesunięcie w px od (lat, lng) – prawdziwego punktu; stałe przy każdym przybliżeniu */
+    offset?: { x: number; y: number };
+    /** wachlarz: przesunięcia w px jego cen (końce kresek) */
+    pins?: { x: number; y: number }[];
+    /** kolejność w wachlarzu – lekkie opóźnienie rozkwitania kolejnych cen */
+    order?: number;
 }
 
 export interface MarkerEntry {
@@ -31,4 +38,10 @@ export interface MarkerEntry {
     arrowEl: HTMLElement | null;
     lat: number;
     lng: number;
+    /** cena w wachlarzu: element przesuwany o `offset` (animacja rozkwitania / zwijania) */
+    offsetEl?: HTMLElement;
+    offset?: { x: number; y: number };
+    /** wachlarz: grupa SVG z kreskami (animacja rozkwitania / zwijania) */
+    fanEl?: SVGGElement;
+    removeTimer?: ReturnType<typeof setTimeout>;
 }

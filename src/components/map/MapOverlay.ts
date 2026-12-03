@@ -15,6 +15,9 @@ export interface ILKOverlay {
  * `google.maps.OverlayView` is only evaluated when this function is called
  * (from onLoad, after the Maps API has loaded), never at module import time.
  */
+const BLOOM_IN_MS = 320;
+const BLOOM_OUT_MS = 180;
+
 export function makeLKOverlay(onClickMarker: (id: string) => void): ILKOverlay {
     class LKOverlay extends google.maps.OverlayView {
         private readonly markerContainer: HTMLDivElement;
@@ -69,33 +72,106 @@ export function makeLKOverlay(onClickMarker: (id: string) => void): ILKOverlay {
             this.pool.forEach((entry, id) => {
                 if (!incoming.has(id) && !this.removing.has(id)) {
                     this.removing.add(id);
-                    entry.outer.style.transition = 'opacity 160ms ease';
-                    entry.outer.style.opacity = '0';
-                    if (entry.pillEl) entry.pillEl.style.transform = 'scale(0.75)';
-                    setTimeout(() => {
+                    this.animateOut(entry);
+                    entry.removeTimer = setTimeout(() => {
                         entry.outer.remove();
                         this.pool.delete(id);
                         this.removing.delete(id);
-                    }, 160);
+                    }, BLOOM_OUT_MS);
                 }
             });
 
             for (const spec of specs) {
-                if (this.pool.has(spec.id) || this.removing.has(spec.id)) continue;
+                const existing = this.pool.get(spec.id);
+                if (existing) {
+                    // wraca w trakcie znikania (np. szybkie przybliż–oddal) – anulujemy usunięcie zamiast zostawić dziurę
+                    if (this.removing.has(spec.id)) {
+                        clearTimeout(existing.removeTimer);
+                        this.removing.delete(spec.id);
+                        this.animateIn(existing, spec);
+                    }
+                    // ta sama oferta może zmienić miejsce (np. z zwykłej ceny na cenę w wachlarzu i odwrotnie)
+                    existing.lat = spec.lat;
+                    existing.lng = spec.lng;
+                    if (existing.offsetEl && spec.offset && (existing.offset?.x !== spec.offset.x || existing.offset?.y !== spec.offset.y)) {
+                        existing.offset = spec.offset;
+                        existing.offsetEl.style.transform = `translate(${spec.offset.x}px,${spec.offset.y}px)`;
+                    }
+                    if (!!existing.offsetEl !== !!spec.offset) {
+                        // zmiana rodzaju (zwykła cena ↔ cena w wachlarzu) – budujemy znacznik od nowa
+                        existing.outer.remove();
+                        this.pool.delete(spec.id);
+                    } else {
+                        continue;
+                    }
+                }
                 const entry = this.buildMarker(spec);
                 this.pool.set(spec.id, entry);
                 this.markerContainer.appendChild(entry.outer);
-                entry.outer.style.opacity = '0';
-                entry.outer.style.transition = 'opacity 180ms ease';
-                requestAnimationFrame(() => {
-                    entry.outer.style.opacity = '1';
-                    setTimeout(() => {
-                        if (entry.outer.isConnected) entry.outer.style.transition = '';
-                    }, 220);
-                });
+                this.animateIn(entry, spec);
             }
 
             this.draw();
+        }
+
+        /** Pojawienie się: zwykłe znaczniki – przenikanie; wachlarz – ceny wyrastają ze środka, kreski rosną razem z nimi. */
+        private animateIn(entry: MarkerEntry, spec: MarkerSpec) {
+            const delay = (spec.order ?? 0) * 28;
+            if (entry.offsetEl && entry.offset) {
+                const { x, y } = entry.offset;
+                entry.offsetEl.style.transition = 'none';
+                entry.offsetEl.style.transform = 'translate(0px,0px) scale(.35)';
+                entry.offsetEl.style.opacity = '0';
+                entry.outer.style.opacity = '1';
+                requestAnimationFrame(() => requestAnimationFrame(() => {
+                    if (!entry.offsetEl) return;
+                    entry.offsetEl.style.transition = `transform ${BLOOM_IN_MS}ms cubic-bezier(.34,1.45,.64,1) ${delay}ms, opacity 160ms ease ${delay}ms`;
+                    entry.offsetEl.style.transform = `translate(${x}px,${y}px) scale(1)`;
+                    entry.offsetEl.style.opacity = '1';
+                }));
+                return;
+            }
+            if (entry.fanEl) {
+                const g = entry.fanEl;
+                g.style.transition = 'none';
+                g.style.transform = 'scale(0)';
+                g.style.opacity = '0';
+                entry.outer.style.opacity = '1';
+                requestAnimationFrame(() => requestAnimationFrame(() => {
+                    g.style.transition = `transform ${BLOOM_IN_MS}ms cubic-bezier(.22,1,.36,1), opacity 160ms ease`;
+                    g.style.transform = 'scale(1)';
+                    g.style.opacity = '1';
+                }));
+                return;
+            }
+            entry.outer.style.transition = 'none';
+            entry.outer.style.opacity = '0';
+            requestAnimationFrame(() => {
+                entry.outer.style.transition = 'opacity 180ms ease';
+                entry.outer.style.opacity = '1';
+                setTimeout(() => {
+                    if (entry.outer.isConnected) entry.outer.style.transition = '';
+                }, 220);
+            });
+        }
+
+        /** Znikanie: ceny z wachlarza wracają do środka, kreski się zwijają; reszta przenika. */
+        private animateOut(entry: MarkerEntry) {
+            if (entry.offsetEl) {
+                entry.offsetEl.style.transition = `transform ${BLOOM_OUT_MS}ms cubic-bezier(.4,0,1,1), opacity ${BLOOM_OUT_MS}ms ease`;
+                entry.offsetEl.style.transform = 'translate(0px,0px) scale(.35)';
+                entry.offsetEl.style.opacity = '0';
+                return;
+            }
+            if (entry.fanEl) {
+                entry.fanEl.style.transition = `transform ${BLOOM_OUT_MS}ms cubic-bezier(.4,0,1,1), opacity ${BLOOM_OUT_MS}ms ease`;
+                entry.fanEl.style.transform = 'scale(0)';
+                entry.fanEl.style.opacity = '0';
+                return;
+            }
+            entry.outer.style.transition = `opacity ${BLOOM_OUT_MS}ms ease`;
+            entry.outer.style.opacity = '0';
+            if (entry.pillEl) entry.pillEl.style.transform = 'scale(0.75)';
         }
 
         setSelected(id: string | null) {
@@ -156,13 +232,60 @@ export function makeLKOverlay(onClickMarker: (id: string) => void): ILKOverlay {
             let pillEl: HTMLElement | null = null;
             let arrowEl: HTMLElement | null = null;
 
+            // kolejność warstw: kreski wachlarza < klastry < ceny < ceny w wachlarzu
+            if (spec.type === 'fan') {
+                outer.style.zIndex = '1';
+                outer.style.pointerEvents = 'none';
+                outer.removeAttribute('data-mid');
+                const fanEl = this.buildFan(outer, spec.pins ?? []);
+                return { outer, pillEl, arrowEl, lat: spec.lat, lng: spec.lng, fanEl };
+            }
             if (spec.type === 'price' && spec.service) {
+                if (spec.offset) {
+                    outer.style.zIndex = '4';
+                    const offsetEl = document.createElement('div');
+                    offsetEl.style.cssText = 'position:absolute;left:0;top:0;will-change:transform,opacity;';
+                    outer.appendChild(offsetEl);
+                    ({ pillEl, arrowEl } = this.buildPriceBubble(offsetEl, spec.service, spec.id));
+                    return { outer, pillEl, arrowEl, lat: spec.lat, lng: spec.lng, offsetEl, offset: spec.offset };
+                }
+                outer.style.zIndex = '3';
                 ({ pillEl, arrowEl } = this.buildPriceBubble(outer, spec.service, spec.id));
             } else if (spec.type === 'cluster') {
+                outer.style.zIndex = '2';
                 pillEl = this.buildClusterBubble(outer, spec.count ?? 0, spec.city);
             }
 
             return { outer, pillEl, arrowEl, lat: spec.lat, lng: spec.lng };
+        }
+
+        /** Kreski od prawdziwego punktu do każdej ceny + kropka w punkcie (SVG w px, rośnie ze środka). */
+        private buildFan(outer: HTMLDivElement, pins: { x: number; y: number }[]): SVGGElement {
+            const NS = 'http://www.w3.org/2000/svg';
+            const r = Math.max(10, ...pins.map((p) => Math.hypot(p.x, p.y))) + 4;
+            const svg = document.createElementNS(NS, 'svg');
+            svg.setAttribute('width', String(r * 2));
+            svg.setAttribute('height', String(r * 2));
+            svg.setAttribute('viewBox', `${-r} ${-r} ${r * 2} ${r * 2}`);
+            svg.style.cssText = `position:absolute;left:${-r}px;top:${-r}px;overflow:visible;pointer-events:none;`;
+            const g = document.createElementNS(NS, 'g');
+            g.style.transformOrigin = '0px 0px';
+            g.style.willChange = 'transform,opacity';
+            for (const p of pins) {
+                const line = document.createElementNS(NS, 'line');
+                line.setAttribute('x1', '0'); line.setAttribute('y1', '0');
+                line.setAttribute('x2', String(p.x)); line.setAttribute('y2', String(p.y));
+                line.setAttribute('stroke', '#6366F1'); line.setAttribute('stroke-opacity', '0.5');
+                line.setAttribute('stroke-width', '1.5'); line.setAttribute('stroke-linecap', 'round');
+                g.appendChild(line);
+            }
+            const dot = document.createElementNS(NS, 'circle');
+            dot.setAttribute('r', '5'); dot.setAttribute('fill', '#6366F1');
+            dot.setAttribute('stroke', '#fff'); dot.setAttribute('stroke-width', '2');
+            g.appendChild(dot);
+            svg.appendChild(g);
+            outer.appendChild(svg);
+            return g;
         }
 
         private buildPriceBubble(
