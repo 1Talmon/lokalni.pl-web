@@ -1,8 +1,9 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { authService, type AuthResult, type TwoFAChallengeResult, type SocialDobResult, type AuthSuccessResult } from '../services/authService';
 import type { UserProfile } from '../types';
 import { z } from 'zod';
+import { toUserMessage } from '../utils/userMessage';
 
 // --- LOCAL TYPES ---
 
@@ -99,7 +100,9 @@ export function useAuthLogic({ authMode, setAuthMode, onLoginSuccess }: UseAuthL
     const [passwordError, setPasswordError] = useState('');
     const [phoneError, setPhoneError] = useState('');
     const [emailError, setEmailError] = useState('');
-    const [apiError, setApiError] = useState('');
+    const [apiError, setApiErrorRaw] = useState('');
+    // każdy komunikat na ekranie logowania przechodzi przez filtr: polskie z API zostają, surowe techniczne → zwykłe zdanie
+    const setApiError = useCallback((m: string) => setApiErrorRaw(toUserMessage(m)), []);
     const [apiSuccess, setApiSuccess] = useState('');
     const [isLoading, setIsLoading] = useState(false);
     const [resendTimer, setResendTimer] = useState(0);
@@ -414,7 +417,7 @@ export function useAuthLogic({ authMode, setAuthMode, onLoginSuccess }: UseAuthL
                     await authService.resendVerificationCode(email.trim());
                     setResendTimer(60); setApiError('');
                 } catch (resendError: unknown) {
-                    setApiError("Błąd ponownego wysyłania kodu: " + (resendError as AuthError).message);
+                    setApiError(toUserMessage((resendError as AuthError).message, 'Nie udało się wysłać kodu ponownie.'));
                 }
             } else {
                 setApiError(e.message || 'Nieprawidłowy email lub hasło.');
