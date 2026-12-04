@@ -95,6 +95,8 @@ export interface RegisterData {
     kodPolecajacy?: string;
     dateOfBirth?: string;
     parentalEmail?: string;
+    /** „Potwierdzam, że mam ukończone 16 lat” – wysyłane, gdy nie podano daty urodzenia (API zapisuje datę oświadczenia) */
+    wiek16?: boolean;
 }
 
 // Interfejs dla danych aktualizacji profilu
@@ -133,7 +135,7 @@ export const authService = {
         });
         if (!response.ok) {
             const result = await response.json();
-            throw new Error(result.message || 'Błąd ponownego wysyłania');
+            throw new Error(result.message || result.error || 'Błąd ponownego wysyłania');
         }
     },
 
@@ -150,7 +152,7 @@ export const authService = {
         if (response.status === 409 && result.code === 'ACCOUNT_EXISTS') {
             throw Object.assign(new Error('Konto z tym adresem email już istnieje. Zaloguj się hasłem.'), { code: 'ACCOUNT_EXISTS' });
         }
-        if (!response.ok) throw new Error(result.message as string || 'Błąd logowania Google');
+        if (!response.ok) throw new Error((result.message || result.error) as string || 'Błąd logowania Google');
 
         if (result.needs_dob) {
             return { needs_dob: true, temp_token: result.temp_token as string, needs_name: result.needs_name === true };
@@ -174,7 +176,7 @@ export const authService = {
         if (response.status === 409 && result.code === 'ACCOUNT_EXISTS') {
             throw Object.assign(new Error('Konto z tym adresem email już istnieje. Zaloguj się hasłem.'), { code: 'ACCOUNT_EXISTS' });
         }
-        if (!response.ok) throw new Error(result.message as string || 'Błąd logowania Facebook');
+        if (!response.ok) throw new Error((result.message || result.error) as string || 'Błąd logowania Facebook');
 
         if (result.needs_dob) {
             return { needs_dob: true, temp_token: result.temp_token as string, needs_name: result.needs_name === true };
@@ -195,10 +197,14 @@ export const authService = {
             credentials: 'include',
         });
         const result: RawAuthPayload = await response.json();
-        if (!response.ok) throw new Error(result.message as string || 'Błąd rejestracji.');
+        if (!response.ok) throw new Error((result.message || result.error) as string || 'Błąd rejestracji.');
         localStorage.removeItem('referral_code');
         if (result.status === 'parental_consent_required') {
             return { success: true, parentalConsentRequired: true, childEmail: result.childEmail as string | undefined };
+        }
+        // istniejące konto z 2FA, które dopiero teraz podało datę urodzenia – najpierw kod, potem sesja
+        if (result.needs_2fa) {
+            return { needs_2fa: true, temp_token: result.temp_token as string, method: result.method as 'totp' | 'email' } as unknown as AuthSuccessResult;
         }
         return this.handleAuthSuccess(result);
     },
@@ -417,7 +423,7 @@ export const authService = {
 
         const response = await apiClient.patch('/users/me', { imie, nazwisko, telefon: data.phone });
         const result = await response.json();
-        if (!response.ok) throw new Error(result.message || 'Błąd aktualizacji danych');
+        if (!response.ok) throw new Error(result.message || result.error || 'Błąd aktualizacji danych');
         return result;
     },
 
@@ -448,7 +454,7 @@ export const authService = {
     async changePhoneNumber(nowyNumerTelefonu: string) {
         const response = await apiClient.patch('/users/me/phone', { nowyNumerTelefonu });
         const result = await response.json();
-        if (!response.ok) throw new Error(result.message || 'Błąd zmiany numeru telefonu');
+        if (!response.ok) throw new Error(result.message || result.error || 'Błąd zmiany numeru telefonu');
         return result;
     },
 
@@ -461,7 +467,7 @@ export const authService = {
             newPassword
         });
         const result = await response.json();
-        if (!response.ok) throw new Error(result.message || 'Błąd zmiany hasła');
+        if (!response.ok) throw new Error(result.message || result.error || 'Błąd zmiany hasła');
         return result;
     },
 
@@ -471,7 +477,7 @@ export const authService = {
             password
         });
         const result = await response.json();
-        if (!response.ok) throw new Error(result.message || 'Błąd ustawiania hasła');
+        if (!response.ok) throw new Error(result.message || result.error || 'Błąd ustawiania hasła');
         return result;
     },
 
@@ -504,7 +510,7 @@ export const authService = {
             body: JSON.stringify({ email, kod }),
         });
         const result = await response.json();
-        if (!response.ok) throw new Error(result.message || 'Błąd weryfikacji');
+        if (!response.ok) throw new Error(result.message || result.error || 'Błąd weryfikacji');
         return result;
     },
 
@@ -515,7 +521,7 @@ export const authService = {
             body: JSON.stringify({ email }),
         });
         const result = await response.json();
-        if (!response.ok) throw new Error(result.message || 'Błąd wysyłania kodu');
+        if (!response.ok) throw new Error(result.message || result.error || 'Błąd wysyłania kodu');
         return result;
     },
 
@@ -527,7 +533,7 @@ export const authService = {
             body: JSON.stringify({ email }),
         });
         const result = await response.json();
-        if (!response.ok) throw new Error(result.message || 'Błąd resetu.');
+        if (!response.ok) throw new Error(result.message || result.error || 'Błąd resetu.');
         return result;
     },
 
@@ -538,7 +544,7 @@ export const authService = {
             body: JSON.stringify({ token, newPassword }),
         });
         const result = await response.json();
-        if (!response.ok) throw new Error(result.message || 'Błąd zmiany hasła.');
+        if (!response.ok) throw new Error(result.message || result.error || 'Błąd zmiany hasła.');
         return result;
     },
 
@@ -546,7 +552,7 @@ export const authService = {
     async requestAccountDeletion() {
         const response = await apiClient.post('/auth/account/delete/request', {});
         const result = await response.json();
-        if (!response.ok) throw new Error(result.message || 'Błąd inicjacji usuwania konta');
+        if (!response.ok) throw new Error(result.message || result.error || 'Błąd inicjacji usuwania konta');
         return result;
     },
 
@@ -557,7 +563,7 @@ export const authService = {
             body: JSON.stringify({ token }),
         });
         const result = await response.json();
-        if (!response.ok) throw new Error(result.message || 'Błąd usuwania konta');
+        if (!response.ok) throw new Error(result.message || result.error || 'Błąd usuwania konta');
         return result;
     },
 
@@ -577,7 +583,7 @@ export const authService = {
             daysOn
         });
         const result = await response.json();
-        if (!response.ok) throw new Error(result.message || 'Błąd aktualizacji kalendarza');
+        if (!response.ok) throw new Error(result.message || result.error || 'Błąd aktualizacji kalendarza');
         return result;
     },
 

@@ -459,6 +459,7 @@ export function useAuthLogic({ authMode, setAuthMode, onLoginSuccess }: UseAuthL
                 zgodaNewsletter: acceptNewsletter && !isMinor, kodPolecajacy: referralCode.trim() || undefined,
                 dateOfBirth: dateOfBirth || undefined,
                 parentalEmail: parentalEmail.trim() || undefined,
+                ...(dateOfBirth ? {} : { wiek16: acceptAgeConfirmation }),
             });
             if (result.parentalConsentRequired) {
                 setAuthMode('parental-pending');
@@ -489,6 +490,9 @@ export function useAuthLogic({ authMode, setAuthMode, onLoginSuccess }: UseAuthL
                 setSocialChildEmail((result as { childEmail?: string }).childEmail ?? '');
                 setAuthMode('parental-pending');
                 setResendTimer(60);
+            } else if ((result as unknown as TwoFAChallengeResult).needs_2fa) {
+                // konto z 2FA – ten sam ekran kodu co przy zwykłym logowaniu
+                handle2FAOrSuccess(result as unknown as AuthResult);
             } else {
                 onLoginSuccess((result as AuthSuccessResult).user);
             }
