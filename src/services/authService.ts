@@ -291,7 +291,14 @@ export const authService = {
         if (!response.ok) throw new Error('Błąd włączania 2FA email.');
     },
 
-    async disable2FA(payload: { code?: string; password?: string }) {
+    /** Kod na e-mail do wyłączenia 2FA e-mailem (konto bez hasła) */
+    async send2FADisableCode() {
+        const response = await apiClient.post('/auth/2fa/disable/send-code', {});
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || result.message || 'Nie udało się wysłać kodu.');
+    },
+
+    async disable2FA(payload: { code?: string; password?: string; emailCode?: string }) {
         const response = await apiClient.post('/auth/2fa/disable', payload);
         const result = await response.json();
         if (!response.ok) throw new Error(result.error || result.message || 'Błąd wyłączania 2FA.');

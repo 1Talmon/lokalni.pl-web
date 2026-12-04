@@ -5,7 +5,7 @@ import { ShieldCheck, Smartphone, Mail, Loader2, AlertCircle, Eye, EyeOff, X, Ch
 import { authService } from '@/services/authService';
 import type { ToastType } from '@/types';
 
-type TwoFAStatus = { totp_enabled: boolean; email_2fa_enabled: boolean } | null;
+type TwoFAStatus = { totp_enabled: boolean; email_2fa_enabled: boolean; has_password?: boolean } | null;
 type Phase = 'idle' | 'totp-setup-loading' | 'totp-qr' | 'disable-totp' | 'disable-email';
 
 const expandVariants: Variants = {
@@ -24,10 +24,13 @@ export const TwoFASection = ({ addToast }: { addToast?: (msg: string, type?: Toa
     const [showPass, setShowPass]   = useState(false);
     const [isBusy, setIsBusy]       = useState(false);
     const [error, setError]         = useState('');
+    const [codeSent, setCodeSent]   = useState(false);
     const codeRef                   = useRef<HTMLInputElement>(null);
 
     const isEnabled    = !!(status?.totp_enabled || status?.email_2fa_enabled);
     const activeMethod = status?.totp_enabled ? 'totp' : status?.email_2fa_enabled ? 'email' : null;
+    // konto bez hasła (tylko Google/Facebook/Apple) potwierdza wyłączenie kodem z e-maila; starsze API nie zwraca pola → hasło
+    const useEmailCode = activeMethod === 'email' && status?.has_password === false;
 
     useEffect(() => {
         authService.get2FAStatus()
@@ -36,7 +39,18 @@ export const TwoFASection = ({ addToast }: { addToast?: (msg: string, type?: Toa
             .finally(() => setIsLoading(false));
     }, []);
 
-    const reset = () => { setPhase('idle'); setCode(''); setPassword(''); setError(''); setShowPass(false); setQrData(null); };
+    const reset = () => { setPhase('idle'); setCode(''); setPassword(''); setError(''); setShowPass(false); setQrData(null); setCodeSent(false); };
+
+    const handleSendDisableCode = async () => {
+        setIsBusy(true); setError('');
+        try {
+            await authService.send2FADisableCode();
+            setCodeSent(true);
+            setTimeout(() => codeRef.current?.focus(), 300);
+        } catch (e: unknown) {
+            setError((e as Error).message || 'Nie udało się wysłać kodu.');
+        } finally { setIsBusy(false); }
+    };
 
     const handleSetupTOTP = async () => {
         setPhase('totp-setup-loading'); setError('');
@@ -56,7 +70,7 @@ export const TwoFASection = ({ addToast }: { addToast?: (msg: string, type?: Toa
         setIsBusy(true); setError('');
         try {
             await authService.enable2FATOTP(code.replace(/\s/g, ''));
-            setStatus({ totp_enabled: true, email_2fa_enabled: false });
+            setStatus(s => ({ totp_enabled: true, email_2fa_enabled: false, has_password: s?.has_password }));
             addToast?.('Weryfikacja TOTP włączona', 'success');
             reset();
         } catch (e: unknown) {
@@ -70,7 +84,7 @@ export const TwoFASection = ({ addToast }: { addToast?: (msg: string, type?: Toa
         setIsBusy(true); setError('');
         try {
             await authService.enable2FAEmail();
-            setStatus({ totp_enabled: false, email_2fa_enabled: true });
+            setStatus(s => ({ totp_enabled: false, email_2fa_enabled: true, has_password: s?.has_password }));
             addToast?.('Weryfikacja e-mail włączona', 'success');
             reset();
         } catch (e: unknown) {
@@ -81,9 +95,10 @@ export const TwoFASection = ({ addToast }: { addToast?: (msg: string, type?: Toa
     const handleDisable = async () => {
         setIsBusy(true); setError('');
         try {
-            const payload = activeMethod === 'totp' ? { code: code.replace(/\s/g, '') } : { password };
+            const payload = activeMethod === 'totp' ? { code: code.replace(/\s/g, '') }
+                : useEmailCode ? { emailCode: code.replace(/\s/g, '') } : { password };
             await authService.disable2FA(payload);
-            setStatus({ totp_enabled: false, email_2fa_enabled: false });
+            setStatus(s => ({ totp_enabled: false, email_2fa_enabled: false, has_password: s?.has_password }));
             addToast?.('Weryfikacja dwuetapowa wyłączona', 'success');
             reset();
         } catch (e: unknown) {
@@ -293,9 +308,44 @@ export const TwoFASection = ({ addToast }: { addToast?: (msg: string, type?: Toa
                 )}
             </AnimatePresence>
 
+            {/* ── Wyłączanie Email 2FA bez hasła — kod z e-maila ── */}
+            <AnimatePresence>
+                {phase === 'disable-email' && useEmailCode && (
+                    <motion.div variants={expandVariants} initial="hidden" animate="visible" exit="exit" className="overflow-hidden">
+                        <div className="mt-4 space-y-3">
+                            <p className="text-sm text-gray-600">
+                                {codeSent ? 'Wpisz 6-cyfrowy kod, który wysłaliśmy na Twój e-mail:' : 'Wyślemy kod na Twój e-mail, aby potwierdzić wyłączenie weryfikacji dwuetapowej.'}
+                            </p>
+                            {codeSent && (
+                                <input
+                                    ref={codeRef}
+                                    type="text"
+                                    inputMode="numeric"
+                                    autoComplete="one-time-code"
+                                    maxLength={6}
+                                    value={code}
+                                    onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                                    onKeyDown={e => { if (e.key === 'Enter') handleDisable(); }}
+                                    placeholder="000000"
+                                    className="w-full bg-gray-50 rounded-xl px-4 py-3.5 text-xl font-mono text-center tracking-[0.4em] border-none focus:ring-2 focus:ring-rose-200 ring-inset outline-none"
+                                />
+                            )}
+                            <button
+                                onClick={codeSent ? handleDisable : handleSendDisableCode}
+                                disabled={isBusy || (codeSent && code.length < 6)}
+                                className="w-full py-3 rounded-xl bg-rose-500 text-white text-sm font-bold hover:bg-rose-600 transition-colors disabled:opacity-60 flex items-center justify-center gap-2"
+                            >
+                                {isBusy ? <Loader2 size={16} className="animate-spin" /> : null}
+                                {codeSent ? 'Wyłącz weryfikację' : 'Wyślij kod na e-mail'}
+                            </button>
+                        </div>
+                    </motion.div>
+                )}
+            </AnimatePresence>
+
             {/* ── Wyłączanie Email 2FA — podaj hasło ── */}
             <AnimatePresence>
-                {phase === 'disable-email' && (
+                {phase === 'disable-email' && !useEmailCode && (
                     <motion.div variants={expandVariants} initial="hidden" animate="visible" exit="exit" className="overflow-hidden">
                         <div className="mt-4 space-y-3">
                             <p className="text-sm text-gray-600">Potwierdź hasłem, aby wyłączyć weryfikację dwuetapową:</p>
