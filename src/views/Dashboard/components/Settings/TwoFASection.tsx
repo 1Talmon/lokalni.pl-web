@@ -3,6 +3,7 @@ import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence, type Variants } from 'framer-motion';
 import { ShieldCheck, Smartphone, Mail, Loader2, AlertCircle, Eye, EyeOff, X, Check } from 'lucide-react';
 import { authService } from '@/services/authService';
+import { toUserMessage } from '@/utils/userMessage';
 import type { ToastType } from '@/types';
 
 type TwoFAStatus = { totp_enabled: boolean; email_2fa_enabled: boolean; has_password?: boolean } | null;
@@ -23,7 +24,8 @@ export const TwoFASection = ({ addToast }: { addToast?: (msg: string, type?: Toa
     const [password, setPassword]   = useState('');
     const [showPass, setShowPass]   = useState(false);
     const [isBusy, setIsBusy]       = useState(false);
-    const [error, setError]         = useState('');
+    const [error, setErrorRaw]      = useState('');
+    const setError = (m: string) => setErrorRaw(toUserMessage(m));
     const [codeSent, setCodeSent]   = useState(false);
     const codeRef                   = useRef<HTMLInputElement>(null);
 
