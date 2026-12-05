@@ -3,6 +3,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { User, Plus, Loader2, Save, CheckCircle2 } from 'lucide-react';
 import { apiClient } from '../../../../services/apiClient';
+import { useQueryClient } from '@tanstack/react-query';
 import { SettingsRow } from './SettingsRow';
 import { settingsActionClass } from './settingsStyles';
 
@@ -15,6 +16,7 @@ interface BioSectionProps {
 const BIO_MAX = 1000;
 
 export const BioSection = ({ currentBio = '', onSaved }: BioSectionProps) => {
+    const queryClient = useQueryClient();
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const [bioText, setBioText] = useState(currentBio);
     const [savedBio, setSavedBio] = useState(currentBio);
@@ -40,6 +42,8 @@ export const BioSection = ({ currentBio = '', onSaved }: BioSectionProps) => {
             setSavedBio(bioText);
             setIsFocused(false);
             onSaved?.(bioText);
+            // świeży profil → znaczniki „Uzupełnij” od razu aktualne
+            void queryClient.invalidateQueries({ queryKey: ['my-profile'] });
             setTimeout(() => setIsSaved(false), 2000);
         } catch {
             setError('Nie udało się zapisać biografii');

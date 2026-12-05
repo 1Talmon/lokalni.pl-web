@@ -90,11 +90,12 @@ export const UserProfileView = ({
     const [showPlusModal, setShowPlusModal] = useState(false);
 
     const hasBio = !!(userData?.bio || userData?.opis || userData?.biografia);
-    const hasSocial = !!(userData?.instagram || userData?.facebook || userData?.tiktok || userData?.web || userData?.socialLinks?.fb || userData?.socialLinks?.ig || userData?.socialLinks?.tt || userData?.socialLinks?.web);
+    const hasSocial = !!(userData?.instagram || userData?.facebook || userData?.tiktok || userData?.website || userData?.web || userData?.socialLinks?.fb || userData?.socialLinks?.ig || userData?.socialLinks?.tt || userData?.socialLinks?.web);
     const hasPhoto = !!(userData?.profilowe || userData?.avatar);
     const hasPhone = !!currentPhone;
     const hasPasswordMethod = userData?.ustawionehaslo === true;
-    const settingsBadge = !hasBio || !hasSocial || !hasPasswordMethod || !hasPhoto || !hasPhone;
+    // kropka na zębatce = coś do uzupełnienia W USTAWIENIACH (zdjęcie ma własną kropkę przy awatarze)
+    const settingsBadge = !hasBio || !hasSocial || !hasPasswordMethod || !hasPhone;
 
     const searchParams = useSearchParams();
     const navState = useRef(readNavState<{ openTab?: ActiveTab; openDetail?: DetailView; bookingTab?: 'incoming' | 'outgoing' | 'history' }>(pathname));
@@ -556,7 +557,8 @@ export const UserProfileView = ({
             else await authService.setFirstPassword(passwordData.newPassword);
             setIsChangingPassword(false);
             setPasswordData({ oldPassword: '', newPassword: '', confirmPassword: '' });
-            if (addToast) addToast("Hasło zmienione", "success");
+            void queryClient.invalidateQueries({ queryKey: ['my-profile'] });
+            if (addToast) addToast(hasPasswordMethod ? "Hasło zmienione" : "Hasło ustawione", "success");
         } catch (error: unknown) {
             addToast?.((error as Error).message, "error");
         } finally { setIsPasswordLoading(false); }
@@ -566,6 +568,7 @@ export const UserProfileView = ({
         try {
             await authService.changePhoneNumber(newPhone);
             await queryClient.invalidateQueries({queryKey: ['public-profile', currentUid]});
+            void queryClient.invalidateQueries({ queryKey: ['my-profile'] });
             if (addToast) addToast("Numer zmieniony", "success");
         } catch (error: unknown) {
             addToast?.((error as Error).message, "error");

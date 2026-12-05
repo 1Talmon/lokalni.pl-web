@@ -1,11 +1,13 @@
 'use client';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
     Facebook, Instagram, Music2, Globe, Link as LinkIcon,
     ArrowRight, Check, AlertCircle, Loader2
 } from 'lucide-react';
 import { apiClient } from '../../../../services/apiClient';
+import { toUserMessage } from '../../../../utils/userMessage';
 import { SettingsRow } from './SettingsRow';
 
 interface SocialLinks {
@@ -29,14 +31,19 @@ export const SocialSection = ({ initialLinks = {}, addToast }: SocialSectionProp
     });
     const [editingId, setEditingId] = useState<string | null>(null);
     const [savingId, setSavingId] = useState<string | null>(null);
+    const queryClient = useQueryClient();
+    // ostatnio ZAPISANE linki (stan serwera) – do porównania i cofnięcia po błędzie
+    const savedRef = useRef<SocialLinks>({ fb: initialLinks.fb || '', ig: initialLinks.ig || '', tt: initialLinks.tt || '', web: initialLinks.web || '' });
 
     useEffect(() => {
-        setSocialLinks({
+        const next = {
             fb: initialLinks.fb || '',
             ig: initialLinks.ig || '',
             tt: initialLinks.tt || '',
             web: initialLinks.web || '',
-        });
+        };
+        savedRef.current = next;
+        setSocialLinks(next);
     }, [initialLinks.fb, initialLinks.ig, initialLinks.tt, initialLinks.web]);
 
     const socials = [
@@ -53,18 +60,31 @@ export const SocialSection = ({ initialLinks = {}, addToast }: SocialSectionProp
     };
 
     const handleConfirm = async (id: string) => {
-        const currentUrl = socialLinks[id as keyof SocialLinks];
-        if (!isValidSocial(id, currentUrl)) return;
+        const key = id as keyof SocialLinks;
+        const raw = (socialLinks[key] || '').trim();
+        if (!isValidSocial(id, raw)) return;
         const social = socials.find(s => s.id === id);
         if (!social) return;
+        // API przyjmuje pełny adres – „mojafirma.pl” / „instagram.com/x” uzupełniamy o https://
+        const url = raw && !/^https?:\/\//i.test(raw) ? `https://${raw}` : raw;
+        if (url === savedRef.current[key]) { setSocialLinks(l => ({ ...l, [key]: url })); setEditingId(null); return; }
         setSavingId(id);
         try {
-            const res = await apiClient.patch('/users/me', { [social.apiKey]: currentUrl || null });
-            if (!res.ok) throw new Error('Błąd zapisu');
-            addToast?.('Link zapisany', 'success');
+            const res = await apiClient.patch('/users/me', { [social.apiKey]: url || null });
+            if (!res.ok) {
+                const body = await res.json().catch(() => ({}));
+                throw new Error(body?.error || body?.message || '');
+            }
+            savedRef.current = { ...savedRef.current, [key]: url };
+            setSocialLinks(l => ({ ...l, [key]: url }));
+            addToast?.(url ? 'Link zapisany' : 'Link usunięty', 'success');
+            void queryClient.invalidateQueries({ queryKey: ['my-profile'] });
             setEditingId(null);
-        } catch {
-            addToast?.('Nie udało się zapisać linku', 'error');
+        } catch (e) {
+            // nic się nie zapisało – pole wraca do zapisanej wartości (nie udaje „Aktywne”)
+            setSocialLinks(l => ({ ...l, [key]: savedRef.current[key] }));
+            setEditingId(null);
+            addToast?.(toUserMessage((e as Error).message, 'Nie udało się zapisać linku.') || 'Nie udało się zapisać linku.', 'error');
         } finally {
             setSavingId(null);
         }
@@ -77,6 +97,8 @@ export const SocialSection = ({ initialLinks = {}, addToast }: SocialSectionProp
                 if (!target.closest('.social-edit-zone')) {
                     const currentUrl = socialLinks[editingId as keyof SocialLinks];
                     if (isValidSocial(editingId, currentUrl)) {
+                        // kliknięcie obok: zmieniony link zapisujemy (wcześniej znikał bez zapisu, a pole pokazywało „Aktywne”)
+                        if ((currentUrl || '').trim() !== savedRef.current[editingId as keyof SocialLinks]) { void handleConfirm(editingId); return; }
                         setEditingId(null);
                     }
                 }
