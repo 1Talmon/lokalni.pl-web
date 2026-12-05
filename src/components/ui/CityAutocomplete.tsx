@@ -211,6 +211,9 @@ export const CityAutocomplete = ({
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: 5 }}
                         className="absolute top-full left-0 right-0 bg-white rounded-xl shadow-xl mt-3 overflow-hidden z-[100] border border-gray-100 max-h-60 overflow-y-auto custom-scrollbar min-w-[200px]"
+                        // kliknięcie w listę nie może zdjąć fokusu z pola: onBlur po 150 ms zamykał listę, więc przy kilku
+                        // miejscowościach o tej samej nazwie lista województw znikała, zanim dało się w nią kliknąć
+                        onMouseDown={e => e.preventDefault()}
                     >
                         {loading && (
                             <ul>

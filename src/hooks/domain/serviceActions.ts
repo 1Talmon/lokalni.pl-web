@@ -22,6 +22,8 @@ export interface ServiceFormData {
     address?: string;
     addressLat?: number;
     addressLng?: number;
+    cityLat?: number;
+    cityLng?: number;
 }
 
 export interface ServiceApiPayload {
@@ -41,6 +43,8 @@ export interface ServiceApiPayload {
     address?: string;
     addressLat?: number;
     addressLng?: number;
+    cityLat?: number;
+    cityLng?: number;
 }
 
 interface ServiceSubmitDeps {
@@ -84,6 +88,8 @@ export async function submitService(rawData: unknown, deps: ServiceSubmitDeps): 
             address: data.address || undefined,
             addressLat: data.addressLat ?? undefined,
             addressLng: data.addressLng ?? undefined,
+            cityLat: data.isRemote ? undefined : (data.cityLat ?? undefined),
+            cityLng: data.isRemote ? undefined : (data.cityLng ?? undefined),
         };
 
         if (payload.address && !payload.addressLat) {

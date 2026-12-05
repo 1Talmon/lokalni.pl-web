@@ -58,6 +58,10 @@ export const AddServiceModal = ({ isOpen, onClose, editingService, categories, o
     const [formLocation, setFormLocation] = useState('');
     const [formAddress, setFormAddress] = useState('');
     const [formAddressCoords, setFormAddressCoords] = useState<{ lat: number; lng: number } | null>(null);
+    // punkt miasta wybranego z listy (albo z lokalizacji) – API nie zgaduje miejscowości po nazwie (Kraków ≠ wieś Krąków)
+    const [formCityCoords, setFormCityCoords] = useState<{ lat: number; lng: number } | null>(null);
+    // miasto potwierdzone: wybrane z listy / z lokalizacji, albo niezmienione miasto edytowanego ogłoszenia
+    const [cityConfirmed, setCityConfirmed] = useState(false);
     const [isGpsLoading, setIsGpsLoading] = useState(false);
     const [gpsError, setGpsError] = useState(false);
 
@@ -76,7 +80,13 @@ export const AddServiceModal = ({ isOpen, onClose, editingService, categories, o
             );
             const data = await res.json();
             const city = data.address?.city || data.address?.town || data.address?.village || data.address?.county || '';
-            if (city) setFormLocation(city);
+            if (city) {
+                setFormLocation(city);
+                const lat = parseFloat(data.lat), lng = parseFloat(data.lon);
+                setFormCityCoords(Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : { lat: latitude, lng: longitude });
+                setCityConfirmed(true);
+                setLocationError(null);
+            }
         } catch {
             setGpsError(true);
             setTimeout(() => setGpsError(false), 3000);
@@ -178,6 +188,8 @@ export const AddServiceModal = ({ isOpen, onClose, editingService, categories, o
         editingOriginalTitleRef.current = editingService ? (editingService.title || '') : null;
         if (editingService) {
             setFormLocation(editingService.city || '');
+            setFormCityCoords(null);
+            setCityConfirmed(!!editingService.city?.trim());
             const existingAddr = editingService.address || '';
             setFormAddress(existingAddr);
             const existingLoc = editingService.location;
@@ -218,7 +230,7 @@ export const AddServiceModal = ({ isOpen, onClose, editingService, categories, o
             const u = editingService.priceUnit;
             setPriceUnitValue(u && VALID_UNITS.includes(u) ? u : 'za usługę');
         } else {
-            setFormLocation(''); setFormAddress(''); setFormAddressCoords(null);
+            setFormLocation(''); setFormAddress(''); setFormAddressCoords(null); setFormCityCoords(null); setCityConfirmed(false);
             setIsRemote(false); setFormRadius(20); setFormDuration(60); setIsCustomDuration(false); setCustomH(0); setCustomM(15);
             setPreviewMedia([]); setFormType('offer');
             setDescLength(0);
@@ -375,6 +387,10 @@ export const AddServiceModal = ({ isOpen, onClose, editingService, categories, o
             setLocationError('Podaj miasto lub zaznacz opcję „Usługa zdalna".');
             return;
         }
+        if (!isRemote && !cityConfirmed) {
+            setLocationError('Wybierz miasto z listy podpowiedzi (albo użyj lokalizacji).');
+            return;
+        }
         if (formType === 'offer' && isCustomDuration && customH * 60 + customM < 15) {
             return;
         }
@@ -396,6 +412,8 @@ export const AddServiceModal = ({ isOpen, onClose, editingService, categories, o
                 address: isRemote ? '' : formAddress,
                 addressLat: formAddressCoords?.lat,
                 addressLng: formAddressCoords?.lng,
+                cityLat: isRemote ? undefined : formCityCoords?.lat,
+                cityLng: isRemote ? undefined : formCityCoords?.lng,
                 radius: isRemote ? 0 : formRadius,
                 isRemote,
                 deliveryTime: (fd.get('deliveryTime') as string) || undefined,
@@ -588,8 +606,10 @@ export const AddServiceModal = ({ isOpen, onClose, editingService, categories, o
                                             <div className="bg-gray-50 rounded-xl border border-transparent focus-within:ring-2 focus-within:ring-[#6366F1]/20 focus-within:bg-white transition-all flex items-center h-[44px] px-3 gap-2">
                                                 <CityAutocomplete
                                                     value={formLocation}
-                                                    onChange={v => { setFormLocation(v); setLocationError(null); }}
-                                                    onSelect={v => { setFormLocation(v); setLocationError(null); }}
+                                                    onChange={v => { setFormLocation(v); setFormCityCoords(null); setCityConfirmed(false); setLocationError(null); }}
+                                                    // wyjście z pola z wpisanym tekstem też woła onSelect (bez punktu) – nie zdejmuje błędu „wybierz z listy”
+                                                    onSelect={v => setFormLocation(v)}
+                                                    onSelectWithCoords={(name, lat, lng) => { setFormLocation(name); setFormCityCoords({ lat, lng }); setCityConfirmed(true); setLocationError(null); }}
                                                     placeholder="Wpisz miasto…"
                                                     className="flex-1 min-w-0"
                                                     inputClassName="bg-transparent text-sm text-gray-900 placeholder:text-gray-400 outline-none w-full"
