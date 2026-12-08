@@ -51,6 +51,7 @@ function track(event: string, campaign: string): void {
 export default function AppDownloadBanner() {
     const pathname = usePathname();
     const [campaign, setCampaign] = useState<string | null>(null);
+    const [scrolledAway, setScrolledAway] = useState(false);
 
     useEffect(() => {
         if (wasDismissedRecently()) return;
@@ -59,6 +60,20 @@ export default function AppDownloadBanner() {
         setCampaign(found);
         track('app_banner_view', found);
     }, []);
+
+    // Po przewinięciu w dół baner znika (nie zasłania treści), wraca po powrocie na górę strony.
+    // Zdarzenie `scroll` nie bąbelkuje, a część widoków (np. strona główna z zakładkami) przewija się w własnym
+    // kontenerze, nie w oknie — dlatego nasłuch w fazie przechwytywania na `window`.
+    useEffect(() => {
+        if (!campaign) return;
+        const onScroll = (e: Event) => {
+            const t = e.target;
+            const y = t instanceof Element ? t.scrollTop : window.scrollY;
+            setScrolledAway(y > 80);
+        };
+        window.addEventListener('scroll', onScroll, { passive: true, capture: true });
+        return () => window.removeEventListener('scroll', onScroll, { capture: true });
+    }, [campaign]);
 
     if (!campaign || HIDDEN_PREFIXES.includes(pathname.split('/')[1] ?? '')) return null;
 
@@ -76,8 +91,9 @@ export default function AppDownloadBanner() {
         <div
             role="region"
             aria-label="Pobierz aplikację MyLokalni"
-            className="relative z-40 flex items-center gap-3 bg-white border-b border-gray-100 px-4 py-2.5"
-            style={{ paddingTop: 'max(0.625rem, env(safe-area-inset-top, 0px))' }}
+            // Układ strony ma stały pasek nawigacji (fixed top-0), więc baner siedzi tuż pod nim — jak MaintenanceBanner.
+            className={`fixed left-0 right-0 z-40 flex items-center gap-3 bg-white border-b border-gray-100 px-4 py-2 shadow-sm transition-transform duration-200 ${scrolledAway ? '-translate-y-full pointer-events-none' : 'translate-y-0'}`}
+            style={{ top: 'var(--total-nav-h, calc(var(--nav-content-h, 73px) + env(safe-area-inset-top, 0px)))' }}
         >
             <img
                 src="/icons/web-app-manifest-192x192.png"
