@@ -6,6 +6,7 @@ import { WebVitals } from '@/components/WebVitals';
 import { ChunkErrorRecovery } from '@/components/ChunkErrorRecovery';
 import { GoogleAnalytics } from '@/components/analytics/GoogleAnalytics';
 import CookieBanner from '@/components/ui/CookieBanner';
+import AppDownloadBanner from '@/components/ui/AppDownloadBanner';
 import '../index.css';
 import '../App.css';
 import { safeJsonLd } from '@/lib/safeJsonLd';
@@ -152,6 +153,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 <GoogleAnalytics />
                 <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(orgJsonLd) }} />
                 <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(websiteJsonLd) }} />
+                {/* Nad treścią, w normalnym przepływie: przewija się razem ze stroną, nie zasłania sticky Navbara */}
+                <AppDownloadBanner />
                 {children}
                 {/* Baner globalny — także na stronach SEO (/service, /profile, landingi), gdzie nie ma AppShella */}
                 <CookieBanner />
