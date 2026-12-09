@@ -124,6 +124,22 @@ export const serviceService = {
     };
   },
 
+  /**
+   * Wszystkie strony wyników (dla mapy – lista na ekranie głównym pokazuje tylko pierwszą stronę).
+   * API zwraca max 200 na stronę; `maxPages` chroni przed ogromnym pobraniem przy dużej bazie.
+   */
+  async getAllServices(params: ServicesQuery = {}, maxPages = 5): Promise<ReturnType<typeof mapApiService>[]> {
+    const limit = 200;
+    const first = await this.getServices({ ...params, limit, page: 1 });
+    const all = [...first.data];
+    const pages = Math.min(first.meta?.pages ?? 1, maxPages);
+    for (let page = 2; page <= pages; page++) {
+      const next = await this.getServices({ ...params, limit, page });
+      all.push(...next.data);
+    }
+    return all;
+  },
+
   async getMyServices(): Promise<ReturnType<typeof mapApiService>[]> {
     const json = await apiClient.getJson<{ data: ApiService[] }>('/users/me/services');
     return json.data.map(mapApiService);

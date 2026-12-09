@@ -276,6 +276,27 @@ export const useAppLogic = () => {
 
     const allServices: Service[] = useMemo(() => (servicesData?.data ?? []) as unknown as Service[], [servicesData]);
 
+    // Mapa: lista na ekranie głównym to jedna strona (limit 50), a mapa ma pokazać wszystkie oferty z tymi samymi filtrami.
+    // Pobieramy wszystkie strony dopiero po otwarciu mapy (HomeView woła setMapWanted).
+    const [mapWanted, setMapWanted] = useState(false);
+    const { data: mapServicesData } = useQuery({
+        queryKey: ['services-map', activeCategory, filterType, location, userCoords?.lat, userCoords?.lng, showOnlineOnly, searchQuery],
+        queryFn: () => serviceService.getAllServices({
+            category: activeCategory !== 'all' ? activeCategory : undefined,
+            type: filterType !== 'all' ? filterType : undefined,
+            city: (userCoords || showOnlineOnly) ? undefined : (location && location !== 'Moja okolica' ? location : undefined),
+            query: searchQuery.trim() || undefined,
+            sort: apiSort,
+            onlineOnly: showOnlineOnly || undefined,
+            userLat: userCoords?.lat,
+            userLng: userCoords?.lng,
+        }),
+        enabled: mapWanted,
+        staleTime: 1000 * 30,
+        placeholderData: keepPreviousData,
+    });
+    const mapServices: Service[] | undefined = useMemo(() => mapServicesData as unknown as Service[] | undefined, [mapServicesData]);
+
     // --- MOJE USŁUGI ---
     const { data: myServicesData, refetch: refetchMyServices } = useQuery({
         queryKey: ['my-services'],
@@ -447,7 +468,7 @@ export const useAppLogic = () => {
         homeProps: {
             services: filteredServices, activeCategory, searchQuery, searchDisplay, location,
             filterType, sortBy, loadedCount, favorites: Array.from(effectiveFavoriteIds),
-            isLoggedIn, showOnlineOnly,
+            isLoggedIn, showOnlineOnly, mapServices,
         },
         isFullScreen: ['/auth', '/login', '/register', '/booking-form', '/verify-email']
             .some(p => pathname.startsWith(p)),
@@ -560,7 +581,7 @@ export const useAppLogic = () => {
             rescheduleBooking(_chatId, bookingId, newDate, newTime, { addToast, queryClient, setCurrentChatId, setActiveModal }),
         homeActions: {
             setActiveCategory, setSearchQuery, setSearchDisplay, setLocation, setFilterType,
-            setSortBy, setLoadedCount, setShowOnlineOnly,
+            setSortBy, setLoadedCount, setShowOnlineOnly, setMapWanted,
             setLocationCoords: setPickedCoords,
             onToggleFavorite: (publicId: string) => {
                 if (!isLoggedIn) { router.push(loginHref()); return; }

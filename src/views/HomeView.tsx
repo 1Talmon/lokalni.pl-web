@@ -117,6 +117,9 @@ interface HomeViewProps {
     setShowOnlineOnly: (val: boolean) => void;
     onSearch?: (phrase: string, category: string) => void;
     skipInitialAnimation?: boolean;
+    /** Wszystkie oferty (wszystkie strony API) dla mapy; bez tego mapa używa listy z ekranu. */
+    mapServices?: Service[];
+    setMapWanted?: (wanted: boolean) => void;
 }
 
 const HomeView = ({
@@ -145,6 +148,8 @@ const HomeView = ({
     showOnlineOnly,
     setShowOnlineOnly,
     skipInitialAnimation,
+    mapServices,
+    setMapWanted,
 }: HomeViewProps) => {
     // Oferty obejrzane w tej wizycie (tylko pamięć). Lista używa zamrożonej kopii (useAppliedViewed): „Polecane” zmieniają się
     // przy zmianie filtrów/wyszukiwania/sortowania albo po powrocie do karty po przerwie – nie po powrocie z oferty
@@ -225,6 +230,8 @@ const HomeView = ({
         };
     }, [rankingInfoOpen]);
     const [showMap, setShowMap] = useState(false);
+    // Mapa pobiera wszystkie strony ofert dopiero po otwarciu (lista na ekranie to tylko pierwsza strona).
+    useEffect(() => { setMapWanted?.(showMap); }, [showMap, setMapWanted]);
     const pathname = usePathname();
     const HeroHeading = pathname === '/' ? 'h1' : 'p';
     useEffect(() => { if (pathname !== '/') setShowMap(false); }, [pathname]);
@@ -483,7 +490,7 @@ const HomeView = ({
                 {showMap && (
                     <MobileMapSheet
                         key="map-sheet"
-                        services={displayServices}
+                        services={mapServices && mapServices.length > 0 ? mapServices : displayServices}
                         onServiceClick={(s) => { setShowMap(false); onServiceClick(s); }}
                         location={location}
                         onClose={() => setShowMap(false)}
